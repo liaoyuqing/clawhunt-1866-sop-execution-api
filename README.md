@@ -138,7 +138,7 @@ AC3 ... top5: 1. TPL-ONBOARD / 资质核验 : 9
 
 # 3) 全量测试
 $ python -m pytest
-102 passed in 5.75s
+102 passed in 2.08s
 
 # 4) 覆盖率
 $ python -m pytest --cov=app --cov-report=term-missing
