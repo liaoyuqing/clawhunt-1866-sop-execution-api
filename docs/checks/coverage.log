@@ -1,5 +1,5 @@
-........................................................................ [ 67%]
-..................................                                       [100%]
+........................................................................ [ 63%]
+.........................................                                [100%]
 =============================== tests coverage ================================
 _______________ coverage: platform win32, python 3.11.9-final-0 _______________
 
@@ -13,11 +13,11 @@ app\api\routes\dashboard.py         61      1    98%   126
 app\cache\__init__.py                2      0   100%
 app\cache\backend.py                72      5    93%   77-79, 99-100, 105
 app\core\__init__.py                 0      0   100%
-app\core\config.py                  28      0   100%
+app\core\config.py                  45      1    98%   80
 app\core\envelope.py                23      0   100%
 app\core\errors.py                  19      0   100%
 app\core\period.py                  64      5    92%   38, 72-73, 92-93
-app\core\security.py                59      4    93%   70, 87-88, 115
+app\core\security.py                65      4    94%   90, 109-110, 137
 app\db\__init__.py                   0      0   100%
 app\db\base.py                      18      0   100%
 app\db\session.py                   23      6    74%   17-18, 36-40
@@ -34,5 +34,5 @@ app\services\fixture_loader.py      15      0   100%
 app\services\sop_execution.py       18      0   100%
 app\services\sop_source.py          21      0   100%
 --------------------------------------------------------------
-TOTAL                              876     30    97%
-106 passed in 4.53s
+TOTAL                              899     31    97%
+113 passed in 6.24s

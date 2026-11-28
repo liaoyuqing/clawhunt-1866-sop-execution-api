@@ -1,4 +1,4 @@
-base=http://127.0.0.1:8011
+target=<host>:8011
 fixture=demo-two-sites.json rows=240
 GET /api/dash/sop-execution -> 200 success=True
   due_todo_count = 35
@@ -13,7 +13,7 @@ GET /api/dash/sop-execution -> 200 success=True
   by_position = [('POS-MEMBER', 0.6667), ('POS-SALES', 0.6667), ('POS-VENUE', 0.625)]
   top5 = [('TPL-EVENT', '现场签到', 2), ('TPL-ONBOARD', '资料受理', 1), ('TPL-ONBOARD', '资质核验', 1), ('TPL-RENEW', '续约回访', 1), ('TPL-VISIT', '到访接待', 1)]
   excluded = {'cancelled': 4, 'not_applicable': 5, 'soft_deleted': 0, 'not_due': 0, 'in_flight_excluded': 0}
-GET identical request again -> 200 cached=True key=sop-execution:9f...
+GET identical request again -> 200 cached=True key=sop-execution:cd...
 GET without token -> 401 (expected 401)
 GET other site with narrowed token -> 403 (expected 403)
 GET /api/dash/metrics -> 200 count=9

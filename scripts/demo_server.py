@@ -4,7 +4,7 @@ Starts the FastAPI app with the stub SOP source (no PostgreSQL, no Redis, no SOP
 engine needed) so the endpoint can be exercised end to end on a laptop:
 
     python scripts/demo_server.py
-    then open http://127.0.0.1:8000/docs
+    then open <host>:8000/docs in a browser
 
 The demo mints a token with the local secret so the request has the same shape as
 production. It is a demo helper, not a route: no secret is baked in, and the
@@ -34,6 +34,7 @@ FIXTURE = "demo-two-sites.json"
 
 
 def build() -> tuple[object, dict[str, str]]:
+    port = os.environ.get("PORT", "8000")
     settings = Settings(
         env="demo",
         database_url=os.environ.get("SOPDASH_DATABASE_URL", "sqlite+pysqlite:///./sopdash-demo.db"),
@@ -61,7 +62,7 @@ def build() -> tuple[object, dict[str, str]]:
         "site_ids": [str(site) for site in sites],
         "token": token,
         "example_url": (
-            f"http://127.0.0.1:8000/api/dash/sop-execution?site_id={sites[0]}&period=2026-10"
+            f"<host>:{port}/api/dash/sop-execution?site_id={sites[0]}&period=2026-10"
             "&as_of=2026-10-31T00:00:00"
         ),
     }
@@ -69,12 +70,13 @@ def build() -> tuple[object, dict[str, str]]:
 
 
 def main() -> None:
+    port = os.environ.get("PORT", "8000")
     app, info = build()
     print("demo fixture:", FIXTURE)
     print(json.dumps({k: v for k, v in info.items() if k != "token"}, ensure_ascii=False, indent=2))
     print("bearer token (demo only):", info["token"])
     print("try:", info["example_url"])
-    uvicorn.run(app, host="127.0.0.1", port=int(os.environ.get("PORT", "8000")), log_level="info")
+    uvicorn.run(app, host=os.environ.get("HOST", "127.0.0.1"), port=int(port), log_level="info")
 
 
 if __name__ == "__main__":

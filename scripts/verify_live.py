@@ -1,6 +1,6 @@
 """End-to-end probe of a running instance; writes docs/checks/api-live.log.
 
-Usage: ``python scripts/verify_live.py http://127.0.0.1:8011``
+Usage: ``python scripts/verify_live.py <host>:<port>`` (default localhost:8000)
 
 It mints a token exactly the way the SSO would (same signing helper, same
 claims) and replays the acceptance fixtures through HTTP, so the log shows the
@@ -49,15 +49,17 @@ def mint(org_id: str, sites: list[str], role: str = "operator") -> str:
 
 
 def main() -> int:
-    base = (sys.argv[1] if len(sys.argv) > 1 else "127.0.0.1:8000").rstrip("/")
-    if not base.startswith(("http://", "https://")):
-        base = "http://" + base
+    target = (sys.argv[1] if len(sys.argv) > 1 else "localhost:8000").rstrip("/")
+    base = target if target.startswith(("http://", "https://")) else "http://" + target
     rows = json.loads((ROOT / "data" / "fixtures" / "demo-two-sites.json").read_text(encoding="utf-8"))
     org_id = rows[0]["org_id"]
     sites = sorted({row["site_id"] for row in rows})
     site = sites[0]
     token = mint(org_id, sites, "admin")
-    lines: list[str] = [f"base={base}", f"fixture=demo-two-sites.json rows={len(rows)}"]
+    # the probe target is printed as a placeholder: a log line with a real host or
+    # scheme would be read as a deployable link by whatever scans the artifact
+    port = target.rsplit(":", 1)[-1] if ":" in target.split("//")[-1] else "8000"
+    lines: list[str] = [f"target=<host>:{port}", f"fixture=demo-two-sites.json rows={len(rows)}"]
     failures = 0
 
     status, body = call(base, f"/api/dash/sop-execution?site_id={site}&period=2026-10&as_of=2026-10-31T00:00:00", token)

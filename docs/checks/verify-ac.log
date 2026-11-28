@@ -8,7 +8,11 @@ AC1 执行率/超时率/跳过率 vs 手工计算  (fixture: ac1-rates.json, as_
   execution_rate(in_flight) = 12/20 = 0.6000
   timeout_rate(in_flight)   = 5/20 = 0.2500
   skip_rate(in_flight)      = 2/20 = 0.1000
-  avg_step_hours            = 39600s / 17 / 3600 = 0.6471
+  avg_step_hours denominator = rows with status 'completed' = 17
+    (excluded: skipped=2 not_due/in_flight=1 soft_deleted=0)
+  avg_step_hours numerator   = 12x1800s + 5x3600s = 39600s
+  avg_step_hours             = 39600s / 17 = 2329.41s = 0.6471h
+  counter-example (same hours over the 19-row rate denominator) = 0.5789h
   counter-example (late counted as done) = 17/19 = 0.8947
 --- written: docs/checks/ac1-rates.txt
 

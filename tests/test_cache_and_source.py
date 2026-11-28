@@ -76,7 +76,10 @@ def test_cache_key_salt_falls_back_to_the_auth_secret():
     from app.core.config import Settings
 
     settings = Settings(auth_secret="only-secret-provided")
-    assert settings.require_cache_key_salt() == "only-secret-provided"
+    derived = settings.require_cache_key_salt()
+    # derived with a domain separator, never the auth secret verbatim (no key reuse)
+    assert derived != "only-secret-provided"
+    assert len(derived) == 64
     assert Settings(auth_secret="a", cache_key_salt="b").require_cache_key_salt() == "b"
 
 

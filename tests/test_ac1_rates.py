@@ -113,11 +113,40 @@ def test_rates_sum_to_one_when_no_in_flight(rows):
 
 
 def test_average_step_hours_matches_hand_calculation(rows):
-    """(12×1800s + 5×3600s) / 17 / 3600 = 0.6471 工作小时."""
+    """手工：只有「已完成」的行有工时，12×1800s + 5×3600s = 39600s，/17 = 2329.41s = 0.6471h.
+
+    分母与比率分母（19 条到期待办）不同是刻意的：跳过与进行中的待办没有已发生工时，
+    把它们算进平均会把每个步骤的耗时摊薄。这里两侧都写死，任何一侧改动都会失败。
+    """
     metrics = compute_metrics(rows, as_of=AS_OF)
-    completed = [row for row in rows if row.status == ON_TIME]
-    hand = sum(row.work_seconds for row in completed) / len(completed) / 3600.0
-    assert metrics.avg_step_hours == round(hand, 4) == 0.6471
+
+    # hand side: filter the fixture ourselves, do not reuse the engine's helpers
+    finished = [row for row in rows if row.status == "completed" and row.completed_at is not None]
+    assert len(finished) == 17
+    short = [row for row in finished if row.work_seconds == 1800]
+    long = [row for row in finished if row.work_seconds == 3600]
+    assert (len(short), len(long)) == (12, 5)
+    hand_seconds = 12 * 1800 + 5 * 3600
+    assert hand_seconds == 39600
+    assert sum(row.work_seconds for row in finished) == hand_seconds
+
+    hand_hours = hand_seconds / 17 / 3600.0
+    assert round(hand_seconds / 17, 2) == 2329.41
+    assert metrics.avg_step_hours == round(hand_hours, 4) == 0.6471
+
+    # the two denominators really are different objects, and the rate one is bigger
+    assert metrics.due_todo_count == 19
+    assert metrics.avg_step_hours != round(hand_seconds / metrics.due_todo_count / 3600.0, 4)
+    assert round(hand_seconds / metrics.due_todo_count / 3600.0, 4) == 0.5789
+
+
+def test_average_step_hours_excludes_skipped_and_in_flight_rows(rows):
+    """把跳过/进行中的 0 工时行混进分母会把均值拉低，实现必须排除它们。"""
+    metrics = compute_metrics(rows, as_of=AS_OF)
+    every_row = sum(row.work_seconds for row in rows) / len(rows) / 3600.0
+    assert round(every_row, 4) == 0.5500
+    assert metrics.avg_step_hours == 0.6471
+    assert metrics.avg_step_hours > round(every_row, 4)
 
 
 def test_counter_example_counting_late_as_done_inflates_execution_rate(rows):

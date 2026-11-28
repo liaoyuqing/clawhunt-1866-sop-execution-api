@@ -1,21 +1,3 @@
-============================= test session starts =============================
-platform win32 -- Python 3.11.9, pytest-9.2.0, pluggy-1.7.0
-rootdir: E:\AI接单\Clawhunt\delivery\work\1866\publish
-configfile: pytest.ini
-testpaths: tests
-plugins: asyncio-1.5.0, cov-7.1.0, anyio-4.15.1, hydra-core-1.3.2, typeguard-4.5.2
-asyncio: mode=Mode.STRICT, debug=False, asyncio_default_fixture_loop_scope=None, asyncio_default_test_loop_scope=function
-collected 106 items
-
-tests\test_ac1_rates.py .........                                        [  8%]
-tests\test_ac2_cancelled.py ........                                     [ 16%]
-tests\test_ac3_top_steps.py ........                                     [ 23%]
-tests\test_api_dashboard.py ......................                       [ 44%]
-tests\test_cache_and_source.py ..........                                [ 53%]
-tests\test_data_policy.py ......                                         [ 59%]
-tests\test_error_paths.py ..................                             [ 76%]
-tests\test_migrations.py ...                                             [ 79%]
-tests\test_period.py ..............                                      [ 92%]
-tests\test_registry_and_fixtures.py ........                             [100%]
-
-============================= 106 passed in 1.52s =============================
+........................................................................ [ 63%]
+.........................................                                [100%]
+113 passed in 2.24s

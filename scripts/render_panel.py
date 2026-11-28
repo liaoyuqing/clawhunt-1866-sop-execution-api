@@ -5,7 +5,7 @@ review needs to see what the figures look like together. This script calls a
 running instance and renders the real response into ``docs/evidence/panel.html``
 with the numbers the API returned (no numbers are typed by hand).
 
-Usage: ``python scripts/render_panel.py http://127.0.0.1:8011``
+Usage: ``python scripts/render_panel.py <host>:<port>`` (default localhost:8000)
 """
 from __future__ import annotations
 
@@ -43,7 +43,7 @@ def rows_html(pairs: list[tuple[str, str]]) -> str:
 
 
 def main() -> None:
-    base = (sys.argv[1] if len(sys.argv) > 1 else "127.0.0.1:8000").rstrip("/")
+    base = (sys.argv[1] if len(sys.argv) > 1 else "localhost:8000").rstrip("/")
     if not base.startswith(("http://", "https://")):
         base = "http://" + base
     demo = json.loads((ROOT / "data" / "fixtures" / "demo-two-sites.json").read_text(encoding="utf-8"))

@@ -74,11 +74,27 @@ def check_ac1(lines: list[str]) -> None:
     lines.append(f"  execution_rate(in_flight) = {on_time}/{with_flight} = {ratio(on_time, with_flight)}")
     lines.append(f"  timeout_rate(in_flight)   = {timeout}/{with_flight} = {ratio(timeout, with_flight)}")
     lines.append(f"  skip_rate(in_flight)      = {skipped}/{with_flight} = {ratio(skipped, with_flight)}")
+    # avg_step_hours uses a *different* denominator on purpose and it is derived
+    # by hand here, not asserted: only rows that actually finished (status
+    # "completed") carry worked seconds. Skipped and in-flight rows are excluded
+    # because they have no elapsed work to average (their work_seconds is 0 and
+    # averaging them in would silently deflate the figure).
     completed = [row for row in rows if row["status"] == "completed"]
+    per_size: dict[int, int] = {}
+    for row in completed:
+        per_size[row["work_seconds"]] = per_size.get(row["work_seconds"], 0) + 1
+    terms = " + ".join(f"{count}x{size}s" for size, count in sorted(per_size.items()))
     seconds = sum(row["work_seconds"] for row in completed)
+    lines.append(f"  avg_step_hours denominator = rows with status 'completed' = {len(completed)}")
+    lines.append(f"    (excluded: skipped={counts.get('skipped', 0)} not_due/in_flight={counts.get('not_due', 0)} soft_deleted={counts.get('soft_deleted', 0)})")
+    lines.append(f"  avg_step_hours numerator   = {terms} = {seconds}s")
     lines.append(
-        f"  avg_step_hours            = {seconds}s / {len(completed)} / 3600 = {seconds / len(completed) / 3600:.4f}"
+        f"  avg_step_hours             = {seconds}s / {len(completed)} = {seconds / len(completed):.2f}s"
+        f" = {seconds / len(completed) / 3600:.4f}h"
     )
+    by_rate = denominator
+    naive_avg = seconds / by_rate / 3600
+    lines.append(f"  counter-example (same hours over the {by_rate}-row rate denominator) = {naive_avg:.4f}h")
     naive = len([row for row in rows if row["status"] == "completed"])
     lines.append(f"  counter-example (late counted as done) = {naive}/{denominator} = {ratio(naive, denominator)}")
 
