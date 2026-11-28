@@ -1,0 +1,772 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "SOP Execution Dashboard API",
+    "description": "SOP 执行面板聚合接口（管理驾驶舱）。只读 S3-SOP 的实例与待办表；口径按口径库编码取数；统一响应信封 + 权限依赖 + 缓存。",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/api/dash/sop-execution": {
+      "get": {
+        "tags": [
+          "dashboard"
+        ],
+        "summary": "SOP 执行面板聚合数据",
+        "description": "Aggregate the SOP execution figures for one site and one period.\n\n口径 (semantics) live in ``app.metrics.engine`` and are registered in\n``app.metrics.registry``; this handler only resolves scope, enforces the\npermission, and caches the serialized payload.",
+        "operationId": "get_sop_execution_api_dash_sop_execution_get",
+        "parameters": [
+          {
+            "name": "site_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "站点 UUID",
+              "title": "Site Id"
+            },
+            "description": "站点 UUID"
+          },
+          {
+            "name": "period",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "YYYY-MM | YYYY-Www | YYYY-Qn | YYYY-MM-DD..YYYY-MM-DD",
+              "title": "Period"
+            },
+            "description": "YYYY-MM | YYYY-Www | YYYY-Qn | YYYY-MM-DD..YYYY-MM-DD"
+          },
+          {
+            "name": "template",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "模板编码，留空表示全部模板",
+              "title": "Template"
+            },
+            "description": "模板编码，留空表示全部模板"
+          },
+          {
+            "name": "include_in_flight",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "是否把未到期且未完成（进行中）的待办计入分母",
+              "default": false,
+              "title": "Include In Flight"
+            },
+            "description": "是否把未到期且未完成（进行中）的待办计入分母"
+          },
+          {
+            "name": "as_of",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "回放评估时刻（ISO 8601），仅对具备 dash:admin 的角色生效",
+              "title": "As Of"
+            },
+            "description": "回放评估时刻（ISO 8601），仅对具备 dash:admin 的角色生效"
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_SopExecutionOut_"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "missing or invalid bearer token"
+          },
+          "403": {
+            "description": "the token cannot read the requested site"
+          },
+          "422": {
+            "description": "bad site_id / period / template"
+          }
+        }
+      }
+    },
+    "/api/dash/metrics": {
+      "get": {
+        "tags": [
+          "dashboard"
+        ],
+        "summary": "口径库已注册指标清单",
+        "description": "Publish the registered 口径 codes so the panel and the QA sheet agree.",
+        "operationId": "list_metrics_api_dash_metrics_get",
+        "parameters": [
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Authorization"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Envelope_list_MetricDefinitionOut__"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/healthz": {
+      "get": {
+        "tags": [
+          "ops"
+        ],
+        "summary": "存活探针",
+        "operationId": "healthz_healthz_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Healthz Healthz Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/readyz": {
+      "get": {
+        "tags": [
+          "ops"
+        ],
+        "summary": "就绪探针（含缓存后端）",
+        "operationId": "readyz_readyz_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Readyz Readyz Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Envelope_SopExecutionOut_": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": ""
+          },
+          "data": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SopExecutionOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "meta": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Meta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "success",
+          "code"
+        ],
+        "title": "Envelope[SopExecutionOut]"
+      },
+      "Envelope_list_MetricDefinitionOut__": {
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "title": "Success"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "default": ""
+          },
+          "data": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/MetricDefinitionOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Data"
+          },
+          "meta": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Meta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "success",
+          "code"
+        ],
+        "title": "Envelope[list[MetricDefinitionOut]]"
+      },
+      "ExclusionOut": {
+        "properties": {
+          "cancelled": {
+            "type": "integer",
+            "title": "Cancelled"
+          },
+          "not_applicable": {
+            "type": "integer",
+            "title": "Not Applicable"
+          },
+          "soft_deleted": {
+            "type": "integer",
+            "title": "Soft Deleted"
+          },
+          "not_due": {
+            "type": "integer",
+            "title": "Not Due"
+          },
+          "in_flight_excluded": {
+            "type": "integer",
+            "title": "In Flight Excluded"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cancelled",
+          "not_applicable",
+          "soft_deleted",
+          "not_due",
+          "in_flight_excluded"
+        ],
+        "title": "ExclusionOut"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "MetricDefinitionOut": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "formula": {
+            "type": "string",
+            "title": "Formula"
+          },
+          "unit": {
+            "type": "string",
+            "title": "Unit"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "name",
+          "formula",
+          "unit",
+          "description"
+        ],
+        "title": "MetricDefinitionOut"
+      },
+      "PeriodInfo": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "start": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Start"
+          },
+          "end": {
+            "type": "string",
+            "format": "date-time",
+            "title": "End"
+          }
+        },
+        "type": "object",
+        "required": [
+          "label",
+          "start",
+          "end"
+        ],
+        "title": "PeriodInfo"
+      },
+      "PositionRateOut": {
+        "properties": {
+          "position_code": {
+            "type": "string",
+            "title": "Position Code"
+          },
+          "position_name": {
+            "type": "string",
+            "title": "Position Name"
+          },
+          "due_todo_count": {
+            "type": "integer",
+            "title": "Due Todo Count"
+          },
+          "on_time_count": {
+            "type": "integer",
+            "title": "On Time Count"
+          },
+          "execution_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Execution Rate"
+          }
+        },
+        "type": "object",
+        "required": [
+          "position_code",
+          "position_name",
+          "due_todo_count",
+          "on_time_count",
+          "execution_rate"
+        ],
+        "title": "PositionRateOut"
+      },
+      "SopExecutionOut": {
+        "properties": {
+          "org_id": {
+            "type": "string",
+            "title": "Org Id"
+          },
+          "site_id": {
+            "type": "string",
+            "title": "Site Id"
+          },
+          "period": {
+            "$ref": "#/components/schemas/PeriodInfo"
+          },
+          "as_of": {
+            "type": "string",
+            "format": "date-time",
+            "title": "As Of"
+          },
+          "template": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Template"
+          },
+          "include_in_flight": {
+            "type": "boolean",
+            "title": "Include In Flight",
+            "default": false
+          },
+          "instance_count": {
+            "type": "integer",
+            "title": "Instance Count"
+          },
+          "due_todo_count": {
+            "type": "integer",
+            "title": "Due Todo Count"
+          },
+          "on_time_count": {
+            "type": "integer",
+            "title": "On Time Count"
+          },
+          "timeout_count": {
+            "type": "integer",
+            "title": "Timeout Count"
+          },
+          "skipped_count": {
+            "type": "integer",
+            "title": "Skipped Count"
+          },
+          "in_flight_count": {
+            "type": "integer",
+            "title": "In Flight Count"
+          },
+          "execution_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Execution Rate"
+          },
+          "timeout_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timeout Rate"
+          },
+          "skip_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Skip Rate"
+          },
+          "avg_step_hours": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avg Step Hours"
+          },
+          "timeout_top_steps": {
+            "items": {
+              "$ref": "#/components/schemas/StepTimeoutOut"
+            },
+            "type": "array",
+            "title": "Timeout Top Steps"
+          },
+          "by_position": {
+            "items": {
+              "$ref": "#/components/schemas/PositionRateOut"
+            },
+            "type": "array",
+            "title": "By Position"
+          },
+          "trend": {
+            "items": {
+              "$ref": "#/components/schemas/WeekPointOut"
+            },
+            "type": "array",
+            "title": "Trend"
+          },
+          "excluded": {
+            "$ref": "#/components/schemas/ExclusionOut"
+          },
+          "template_scope": {
+            "items": {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Template Scope"
+          },
+          "metric_codes": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Metric Codes",
+            "description": "Every registered 口径 code mapped to its computed value."
+          }
+        },
+        "type": "object",
+        "required": [
+          "org_id",
+          "site_id",
+          "period",
+          "as_of",
+          "instance_count",
+          "due_todo_count",
+          "on_time_count",
+          "timeout_count",
+          "skipped_count",
+          "in_flight_count",
+          "execution_rate",
+          "timeout_rate",
+          "skip_rate",
+          "avg_step_hours",
+          "timeout_top_steps",
+          "by_position",
+          "trend",
+          "excluded",
+          "template_scope"
+        ],
+        "title": "SopExecutionOut",
+        "description": "Everything the panel renders, in one read."
+      },
+      "StepTimeoutOut": {
+        "properties": {
+          "template_code": {
+            "type": "string",
+            "title": "Template Code"
+          },
+          "template_name": {
+            "type": "string",
+            "title": "Template Name"
+          },
+          "step_code": {
+            "type": "string",
+            "title": "Step Code"
+          },
+          "step_name": {
+            "type": "string",
+            "title": "Step Name"
+          },
+          "timeout_count": {
+            "type": "integer",
+            "title": "Timeout Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "template_code",
+          "template_name",
+          "step_code",
+          "step_name",
+          "timeout_count"
+        ],
+        "title": "StepTimeoutOut"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      },
+      "WeekPointOut": {
+        "properties": {
+          "week": {
+            "type": "string",
+            "title": "Week"
+          },
+          "week_start": {
+            "type": "string",
+            "format": "date",
+            "title": "Week Start"
+          },
+          "due_todo_count": {
+            "type": "integer",
+            "title": "Due Todo Count"
+          },
+          "on_time_count": {
+            "type": "integer",
+            "title": "On Time Count"
+          },
+          "timeout_count": {
+            "type": "integer",
+            "title": "Timeout Count"
+          },
+          "execution_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Execution Rate"
+          },
+          "timeout_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timeout Rate"
+          }
+        },
+        "type": "object",
+        "required": [
+          "week",
+          "week_start",
+          "due_todo_count",
+          "on_time_count",
+          "timeout_count",
+          "execution_rate",
+          "timeout_rate"
+        ],
+        "title": "WeekPointOut"
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "dashboard",
+      "description": "管理驾驶舱 · SOP 执行面板聚合接口"
+    }
+  ]
+}

@@ -1,0 +1,296 @@
+openapi: 3.1.0
+info:
+  title: 管理驾驶舱 · SOP 执行面板聚合接口
+  version: 1.0.0
+  description: >-
+    本片段对应本单交付的 GET /api/dash/sop-execution 与 GET /api/dash/metrics。
+    完整规范由服务在 /openapi.json 运行时自动生成，此文件是纳入平台总规范用的摘录。
+    所有金额/比率说明以口径库编码为准；响应统一使用 success/code/message/data/meta 信封。
+servers:
+  - url: /api
+    description: 相对部署根路径（本地开发时由 uvicorn --port 8000 提供）
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: 平台 SSO 签发的令牌；签名密钥只从环境变量 SOPDASH_AUTH_SECRET 读取。
+  schemas:
+    EnvelopeMeta:
+      type: object
+      additionalProperties: true
+      required: [request_id]
+      properties:
+        request_id:
+          type: string
+          description: 与响应头 X-Request-Id 一致
+    ErrorEnvelope:
+      type: object
+      required: [success, code, message, data, meta]
+      properties:
+        success:
+          type: boolean
+          const: false
+        code:
+          type: string
+          enum: [UNAUTHORIZED, FORBIDDEN, VALIDATION_FAILED, NOT_FOUND]
+        message:
+          type: string
+        data:
+          type: "null"
+        meta:
+          $ref: "#/components/schemas/EnvelopeMeta"
+    PeriodInfo:
+      type: object
+      required: [label, start, end]
+      properties:
+        label:
+          type: string
+          example: "2026-10"
+        start:
+          type: string
+          format: date-time
+        end:
+          type: string
+          format: date-time
+          description: 右开区间端点
+    StepTimeout:
+      type: object
+      required: [template_code, template_name, step_code, step_name, timeout_count]
+      properties:
+        template_code:
+          type: string
+        template_name:
+          type: string
+        step_code:
+          type: string
+        step_name:
+          type: string
+        timeout_count:
+          type: integer
+    PositionRate:
+      type: object
+      required: [position_code, position_name, due_todo_count, on_time_count, execution_rate]
+      properties:
+        position_code:
+          type: string
+        position_name:
+          type: string
+        due_todo_count:
+          type: integer
+        on_time_count:
+          type: integer
+        execution_rate:
+          type: number
+          nullable: true
+    WeekPoint:
+      type: object
+      required: [week, week_start, due_todo_count, on_time_count, timeout_count, execution_rate, timeout_rate]
+      properties:
+        week:
+          type: string
+          example: "2026-W42"
+        week_start:
+          type: string
+          format: date
+        due_todo_count:
+          type: integer
+        on_time_count:
+          type: integer
+        timeout_count:
+          type: integer
+        execution_rate:
+          type: number
+          nullable: true
+        timeout_rate:
+          type: number
+          nullable: true
+    ExclusionAudit:
+      type: object
+      description: 被排除的待办条数，用于解释分母为什么小于总数
+      required: [cancelled, not_applicable, soft_deleted, not_due, in_flight_excluded]
+      properties:
+        cancelled:
+          type: integer
+        not_applicable:
+          type: integer
+        soft_deleted:
+          type: integer
+        not_due:
+          type: integer
+        in_flight_excluded:
+          type: integer
+    SopExecution:
+      type: object
+      required:
+        - org_id
+        - site_id
+        - period
+        - as_of
+        - instance_count
+        - due_todo_count
+        - execution_rate
+        - timeout_rate
+        - skip_rate
+        - avg_step_hours
+        - timeout_top_steps
+        - by_position
+        - trend
+        - excluded
+      properties:
+        org_id:
+          type: string
+          format: uuid
+        site_id:
+          type: string
+          format: uuid
+        period:
+          $ref: "#/components/schemas/PeriodInfo"
+        as_of:
+          type: string
+          format: date-time
+          description: 本次评估时刻；窗口已结束时取窗口右端点
+        template:
+          type: string
+          nullable: true
+        include_in_flight:
+          type: boolean
+        instance_count:
+          type: integer
+        due_todo_count:
+          type: integer
+          description: 到期待办数（分母），已排除 cancelled 与 not_applicable
+        on_time_count:
+          type: integer
+        timeout_count:
+          type: integer
+        skipped_count:
+          type: integer
+        in_flight_count:
+          type: integer
+        execution_rate:
+          type: number
+          nullable: true
+          example: 0.6316
+        timeout_rate:
+          type: number
+          nullable: true
+          example: 0.2632
+        skip_rate:
+          type: number
+          nullable: true
+          example: 0.1053
+        avg_step_hours:
+          type: number
+          nullable: true
+          example: 0.6471
+        timeout_top_steps:
+          type: array
+          maxItems: 5
+          items:
+            $ref: "#/components/schemas/StepTimeout"
+        by_position:
+          type: array
+          items:
+            $ref: "#/components/schemas/PositionRate"
+        trend:
+          type: array
+          description: 近 12 个 ISO 周，按周升序
+          items:
+            $ref: "#/components/schemas/WeekPoint"
+        excluded:
+          $ref: "#/components/schemas/ExclusionAudit"
+        metric_codes:
+          type: object
+          additionalProperties: true
+          description: 口径库编码 → 计算值，便于对账
+paths:
+  /api/dash/sop-execution:
+    get:
+      tags: [dashboard]
+      summary: SOP 执行面板聚合数据
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: site_id
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: period
+          in: query
+          required: false
+          description: YYYY-MM / YYYY-Www / YYYY-Qn / YYYY-MM-DD..YYYY-MM-DD，留空取当月
+          schema:
+            type: string
+            example: "2026-10"
+        - name: template
+          in: query
+          required: false
+          description: 模板编码，留空表示全部模板
+          schema:
+            type: string
+        - name: include_in_flight
+          in: query
+          required: false
+          description: 是否把未到期且未完成的待办计入分母，默认 false
+          schema:
+            type: boolean
+            default: false
+        - name: as_of
+          in: query
+          required: false
+          description: 历史回放用评估时刻，需要 dash:admin 权限
+          schema:
+            type: string
+            format: date-time
+      responses:
+        "200":
+          description: 聚合成功
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [success, code, message, data, meta]
+                properties:
+                  success:
+                    type: boolean
+                    const: true
+                  code:
+                    type: string
+                    const: OK
+                  message:
+                    type: string
+                  data:
+                    $ref: "#/components/schemas/SopExecution"
+                  meta:
+                    type: object
+                    additionalProperties: true
+        "401":
+          description: 未携带或无效令牌
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "403":
+          description: 令牌范围不含该站点，或回放越权
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+        "422":
+          description: site_id / period / template 参数不合法
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+  /api/dash/metrics:
+    get:
+      tags: [dashboard]
+      summary: 口径库已注册指标清单
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: 指标定义列表（编码、公式、单位、说明）

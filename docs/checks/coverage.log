@@ -1,0 +1,38 @@
+........................................................................ [ 70%]
+..............................                                           [100%]
+=============================== tests coverage ================================
+_______________ coverage: platform win32, python 3.11.9-final-0 _______________
+
+Name                             Stmts   Miss  Cover   Missing
+--------------------------------------------------------------
+app\__init__.py                      1      0   100%
+app\api\__init__.py                  0      0   100%
+app\api\deps.py                     22      2    91%   33, 37
+app\api\routes\__init__.py           0      0   100%
+app\api\routes\dashboard.py         61      1    98%   126
+app\cache\__init__.py                2      0   100%
+app\cache\backend.py                69      5    93%   76-78, 98-99, 104
+app\core\__init__.py                 0      0   100%
+app\core\config.py                  25      0   100%
+app\core\envelope.py                23      0   100%
+app\core\errors.py                  19      0   100%
+app\core\period.py                  64      5    92%   38, 72-73, 92-93
+app\core\security.py                71      7    90%   71-72, 80-81, 96-97, 124
+app\db\__init__.py                   0      0   100%
+app\db\base.py                      18      0   100%
+app\db\session.py                   23      6    74%   17-18, 36-40
+app\main.py                         47      2    96%   60-61
+app\metrics\__init__.py              0      0   100%
+app\metrics\engine.py              216      3    99%   204, 229, 235
+app\metrics\registry.py             50      2    96%   75, 85
+app\models\__init__.py               2      0   100%
+app\models\sop.py                   42      0   100%
+app\schemas\__init__.py              0      0   100%
+app\schemas\dashboard.py            73      0   100%
+app\services\__init__.py             0      0   100%
+app\services\fixture_loader.py      15      0   100%
+app\services\sop_execution.py       18      0   100%
+app\services\sop_source.py          21      0   100%
+--------------------------------------------------------------
+TOTAL                              882     33    96%
+102 passed in 4.62s

@@ -1,0 +1,35 @@
+AC1 执行率/超时率/跳过率 vs 手工计算  (fixture: ac1-rates.json, as_of=2026-10-15)
+  rows=20 on_time=12 timeout=5 skipped=2 in_flight=1
+  denominator(default)      = 12+5+2 = 19
+  execution_rate            = 12/19 = 0.6316
+  timeout_rate              = 5/19 = 0.2632
+  skip_rate                 = 2/19 = 0.1053
+  denominator(in_flight)    = 20
+  execution_rate(in_flight) = 12/20 = 0.6000
+  timeout_rate(in_flight)   = 5/20 = 0.2500
+  skip_rate(in_flight)      = 2/20 = 0.1000
+  avg_step_hours            = 39600s / 17 / 3600 = 0.6471
+  counter-example (late counted as done) = 17/19 = 0.8947
+--- written: docs/checks/ac1-rates.txt
+
+AC2 已取消的待办不计入分母  (fixture: ac2-cancelled.json, as_of=2026-11-01)
+  rows=20 cancelled=3 not_applicable=0
+  denominator = 20 - 3 = 17
+  execution_rate = 10/17 = 0.5882
+  timeout_rate   = 5/17 = 0.2941
+  skip_rate      = 2/17 = 0.1176
+  counter-example (cancelled kept) = 10/20 = 0.5000
+--- written: docs/checks/ac2-cancelled.txt
+
+AC3 超时最多的 5 个步骤  (fixture: ac3-top-steps.json, as_of=2026-11-01)
+  steps=7 total_timeouts=43
+  all counts: TPL-ONBOARD/资质核验=9, TPL-RENEW/续约回访=9, TPL-ONBOARD/合同签署=7, TPL-RENEW/费用结算=7, TPL-VISIT/到访接待=7, TPL-VISIT/需求记录=3, TPL-EVENT/现场签到=1
+  top5:
+    1. TPL-ONBOARD / 资质核验 : 9
+    2. TPL-RENEW / 续约回访 : 9
+    3. TPL-ONBOARD / 合同签署 : 7
+    4. TPL-RENEW / 费用结算 : 7
+    5. TPL-VISIT / 到访接待 : 7
+  counter-example (count-only sort, tie order = insertion order): TPL-ONBOARD/资质核验, TPL-RENEW/续约回访, TPL-ONBOARD/合同签署, TPL-VISIT/到访接待, TPL-RENEW/费用结算
+--- written: docs/checks/ac3-top5.txt
+all three acceptance checks re-derived independently of app/ code

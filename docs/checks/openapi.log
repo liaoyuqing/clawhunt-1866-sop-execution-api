@@ -1,0 +1,2 @@
+paths: ['/api/dash/metrics', '/api/dash/sop-execution', '/healthz', '/readyz']
+EXIT=0

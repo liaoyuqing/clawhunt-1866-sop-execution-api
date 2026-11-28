@@ -1,0 +1,22 @@
+base=http://127.0.0.1:8011
+fixture=demo-two-sites.json rows=240
+GET /api/dash/sop-execution -> 200 success=True
+  due_todo_count = 35
+  on_time_count = 23
+  timeout_count = 8
+  skipped_count = 4
+  execution_rate = 0.6571
+  timeout_rate = 0.2286
+  skip_rate = 0.1143
+  avg_step_hours = 0.7903
+  trend_points = 12
+  by_position = [('POS-MEMBER', 0.6667), ('POS-SALES', 0.6667), ('POS-VENUE', 0.625)]
+  top5 = [('TPL-EVENT', '现场签到', 2), ('TPL-ONBOARD', '资料受理', 1), ('TPL-ONBOARD', '资质核验', 1), ('TPL-RENEW', '续约回访', 1), ('TPL-VISIT', '到访接待', 1)]
+  excluded = {'cancelled': 4, 'not_applicable': 5, 'soft_deleted': 0, 'not_due': 0, 'in_flight_excluded': 0}
+GET identical request again -> 200 cached=True key=sop-execution:36...
+GET without token -> 401 (expected 401)
+GET other site with narrowed token -> 403 (expected 403)
+GET /api/dash/metrics -> 200 count=9
+GET /healthz -> 200
+GET /openapi.json -> 200
+RESULT: PASS (failures=0)
