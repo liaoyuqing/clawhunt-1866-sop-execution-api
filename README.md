@@ -200,7 +200,7 @@ $ alembic upgrade head      # 建 3 张读侧镜像表 + 索引 ix_sop_todo_scop
 | `docs/checks/api-live.log` | 对真实运行实例的 7 次 HTTP 调用与返回 |
 | `docs/checks/openapi.json` | 运行时 OpenAPI 3.1 全量文档 |
 | `docs/checks/compileall.log` | `compileall` 退出码 0 |
-| `docs/evidence/panel.png` | 面板渲染截图（1816×2308，来自真实响应） |
+| `docs/evidence/panel.png` | 面板渲染截图（2360×3000，来自真实响应的 HTML 再截图） |
 
 ## 10. 已知边界
 

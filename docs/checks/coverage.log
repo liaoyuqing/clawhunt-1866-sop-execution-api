@@ -35,4 +35,4 @@ app\services\sop_execution.py       18      0   100%
 app\services\sop_source.py          21      0   100%
 --------------------------------------------------------------
 TOTAL                              882     33    96%
-102 passed in 4.62s
+102 passed in 5.05s

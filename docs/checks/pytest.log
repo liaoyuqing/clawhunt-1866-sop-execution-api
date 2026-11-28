@@ -18,4 +18,4 @@ tests\test_migrations.py ...                                             [ 78%]
 tests\test_period.py ..............                                      [ 92%]
 tests\test_registry_and_fixtures.py ........                             [100%]
 
-============================= 102 passed in 2.52s =============================
+============================= 102 passed in 2.08s =============================

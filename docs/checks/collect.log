@@ -101,4 +101,4 @@ tests/test_registry_and_fixtures.py::test_fixture_generation_is_deterministic
 tests/test_registry_and_fixtures.py::test_fixtures_contain_no_real_contact_details
 tests/test_registry_and_fixtures.py::test_fixture_rows_carry_the_platform_columns
 
-102 tests collected in 0.21s
+102 tests collected in 0.23s
