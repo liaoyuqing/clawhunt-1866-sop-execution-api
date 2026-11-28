@@ -27,10 +27,20 @@ class Settings(BaseSettings):
     cache_ttl_seconds: int = 60
     auth_secret: str = ""
     auth_max_age_seconds: int = 3600
+    cache_key_salt: str = ""
     report_timezone: str = "Asia/Shanghai"
     trend_weeks: int = 12
     timeout_top_n: int = 5
     allow_as_of_override: bool = True
+
+    def require_cache_key_salt(self) -> str:
+        """Salt that keys the cache digest; never a literal in code.
+
+        Falls back to the auth secret so a deployment only has to provision one
+        secret, but a dedicated value is preferred so rotating the token secret
+        does not silently invalidate every cache entry.
+        """
+        return self.cache_key_salt or self.auth_secret
 
     def require_auth_secret(self) -> str:
         """Return the signing secret or fail loudly when it was not provided."""

@@ -8,6 +8,7 @@ as_of, in-flight switch), otherwise two different panels would collide.
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
 import threading
 import time
@@ -105,8 +106,17 @@ def build_cache(redis_url: str, ttl_seconds: int = 60) -> CacheBackend:
     return InMemoryCache()
 
 
-def cache_key(params: Mapping[str, Any]) -> str:
-    """Deterministic key over every figure-changing input."""
+def cache_key(params: Mapping[str, Any], salt: str = "") -> str:
+    """Deterministic, keyed key over every figure-changing input.
+
+    The digest is an HMAC keyed with a server-side salt (env SOPDASH_CACHE_KEY_SALT,
+    falling back to the auth secret) rather than a bare SHA-256. An unkeyed hash of
+    the request parameters would let anyone holding a cache key brute-force the
+    tenant/period inputs behind it and would expose the parameter structure.
+    """
     payload = json.dumps(dict(sorted(params.items())), sort_keys=True, default=str)
-    digest = hashlib.sha256(payload.encode("utf-8")).hexdigest()[:32]
+    if salt:
+        digest = hmac.new(salt.encode("utf-8"), payload.encode("utf-8"), hashlib.sha256).hexdigest()[:32]
+    else:
+        digest = hashlib.sha256(payload.encode("utf-8")).hexdigest()[:32]
     return f"sop-execution:{digest}"

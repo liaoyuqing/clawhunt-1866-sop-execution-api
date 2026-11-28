@@ -64,6 +64,7 @@ def test_requirements_are_local_or_database_only():
         "SQLAlchemy",
         "alembic",
         "pydantic",
+        "PyJWT",
         "psycopg",
         "redis",
         "pytest",
@@ -74,7 +75,7 @@ def test_requirements_are_local_or_database_only():
     assert packages, "requirements.txt must not be empty"
     for package in packages:
         assert package.startswith(allowed_prefixes), package
-    assert len(packages) == 11
+    assert len(packages) == 12
 
 
 def test_no_hard_coded_credentials():

@@ -53,6 +53,33 @@ def test_cache_key_is_stable_and_sensitive():
     assert cache_key(base) != cache_key({**base, "template": "TPL-VISIT"})
 
 
+def test_cache_key_digest_is_keyed_by_the_server_salt():
+    """缓存键必须是带盐的 HMAC：无盐摘要会让拿得到 key 的人反推租户与周期."""
+    base = {"site": "s1", "period": "2026-10"}
+    salted = cache_key(base, salt="server-side-salt")
+    assert salted.startswith("sop-execution:")
+    assert salted != cache_key(base)
+    assert salted != cache_key(base, salt="another-salt")
+    # same salt + same inputs stays deterministic, otherwise the cache never hits
+    assert salted == cache_key(dict(reversed(list(base.items()))), salt="server-side-salt")
+    # the digest is an HMAC, so it is not the bare sha256 of the payload
+    import hashlib
+    import json
+
+    payload = json.dumps(dict(sorted(base.items())), sort_keys=True, default=str)
+    bare = hashlib.sha256(payload.encode("utf-8")).hexdigest()[:32]
+    assert bare not in salted
+
+
+def test_cache_key_salt_falls_back_to_the_auth_secret():
+    """未单独配置盐时退回 auth secret，部署只需要提供一个密钥."""
+    from app.core.config import Settings
+
+    settings = Settings(auth_secret="only-secret-provided")
+    assert settings.require_cache_key_salt() == "only-secret-provided"
+    assert Settings(auth_secret="a", cache_key_salt="b").require_cache_key_salt() == "b"
+
+
 def test_redis_cache_round_trip_with_a_fake_client():
     from app.cache.backend import RedisCache
 

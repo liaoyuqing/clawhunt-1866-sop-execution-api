@@ -11,7 +11,7 @@
 | 聚合接口实现 | `app/api/routes/dashboard.py`、`app/services/sop_execution.py`、`app/metrics/engine.py` |
 | 口径库计算函数注册 | `app/metrics/registry.py`（9 个口径编码，含 formula / unit / description） |
 | 虚构数据集 | `data/fixtures/*.json`（4 个文件，全部确定性生成，无任何真实个人信息或企业信息） |
-| 测试 | `tests/`（10 个文件，102 个用例） |
+| 测试 | `tests/`（10 个文件，106 个用例） |
 | OpenAPI 文档片段 | `docs/openapi-sop-execution.yaml`（另可 `GET /openapi.json` 取运行时全量） |
 | 复算证据 | `docs/checks/`（逐条 AC 的原始输出与日志） |
 | 面板渲染截图 | `docs/evidence/panel.png`（真实 HTTP 响应渲染，非手绘） |
@@ -28,7 +28,7 @@ app/
   core/envelope.py            # 统一响应信封 {success, data, meta, error}
   core/errors.py              # 业务异常 → 信封的映射
   core/period.py              # period 解析（2026-10 / 2026-Q4 / 2026-08-10..2026-10-31）
-  core/security.py            # 签名 token 校验（HMAC-SHA256，无第三方 SDK）
+  core/security.py            # 签名 token 校验（PyJWT / HS256，无境外 SDK）
   db/base.py                  # PlatformColumnsMixin：id/org_id/site_id/created_at/created_by/updated_at/deleted_at
   db/session.py               # SQLAlchemy 2 engine / session 工厂
   metrics/engine.py           # 纯计算：分类、分桶、比率、均值、Top-N、趋势
@@ -44,7 +44,7 @@ docs/checks/                  # 逐条 AC 原始输出、pytest/coverage/compile
 docs/evidence/                # panel.html + panel.png
 migrations/versions/          # 0001_sop_read_mirror
 scripts/                      # make_fixtures / verify_ac / demo_server / verify_live / render_panel
-tests/                        # 10 个测试文件、102 个用例
+tests/                        # 10 个测试文件、106 个用例
 ```
 
 ## 3. 接口约定
@@ -103,7 +103,7 @@ Authorization: Bearer <token>
 ### 必须有
 
 - Python 3.11+（实测 3.11.9）
-- `fastapi` / `uvicorn` / `pydantic` v2 / `pydantic-settings` / `sqlalchemy` 2 / `alembic` / `psycopg` / `redis` / `pytest` / `httpx` / `pytest-cov`
+- `fastapi` / `uvicorn` / `pydantic` v2 / `pydantic-settings` / `sqlalchemy` 2 / `alembic` / `PyJWT` / `psycopg` / `redis` / `pytest` / `httpx` / `pytest-cov`
 
 全部版本固定在 `requirements.txt`，安装：
 
@@ -114,10 +114,10 @@ python -m pip install -r requirements.txt
 ### 不需要
 
 - **不需要 PostgreSQL 和 Redis 就能跑测试**：接口取数走 `SopSource` 协议，测试与 demo 用 `StubSopSource`（从 `data/fixtures/*.json` 装载），缓存默认 `InMemoryCache`。
-- **不需要外网**：没有任何第三方 SDK，没有向境外发送数据的依赖；token 校验用标准库 `hmac`+`hashlib` 自实现。
+- **不需要外网**：没有任何向境外发送数据的 SDK（无 Sentry / PostHog / Segment 等埋点）；token 校验用 `PyJWT`（HS256，本地库，拒绝 `alg:none`、常量时间比对签名、自带 `exp`/`iat` 校验），缓存键用带盐 HMAC 而不是裸 sha256。
 - **不需要前端工程**：面板渲染只是取证脚本 `scripts/render_panel.py` 生成的静态 HTML。
 
-需要真库时设置：`SOPDASH_DATABASE_URL`、`SOPDASH_REDIS_URL`、`SOPDASH_AUTH_SECRET`（三个都只能来自环境变量，`app/core/config.py` 里 `require_auth_secret()` 在空值时直接抛 `RuntimeError`）。
+需要真库时设置：`SOPDASH_DATABASE_URL`、`SOPDASH_REDIS_URL`、`SOPDASH_AUTH_SECRET`（可选 `SOPDASH_CACHE_KEY_SALT`）——全部只能来自环境变量；`app/core/config.py` 里 `require_auth_secret()` 在空值时直接抛 `RuntimeError`。
 
 ### 逐条命令与预期输出
 
@@ -138,11 +138,11 @@ AC3 ... top5: 1. TPL-ONBOARD / 资质核验 : 9
 
 # 3) 全量测试
 $ python -m pytest
-102 passed in 2.08s
+106 passed in 1.52s
 
 # 4) 覆盖率
 $ python -m pytest --cov=app --cov-report=term-missing
-TOTAL  882  33  96%
+TOTAL  876  30  97%
 
 # 5) 起 demo 服务并对它做 HTTP 探活
 $ set SOPDASH_AUTH_SECRET=demo-only-secret && set PORT=8011 && python scripts/demo_server.py
@@ -167,9 +167,9 @@ $ alembic upgrade head      # 建 3 张读侧镜像表 + 索引 ix_sop_todo_scop
 | 对接方 | 现状 | 接入方式 |
 | --- | --- | --- |
 | S3-SOP 实例/待办表 | 用 `StubSopSource` + fixture 桩住 | 换成 `SqlSopSource`，只需实现 `SopSource` 协议的 `load_rows()`；表名/列名见 `app/models/sop.py` |
-| SSO / 统一鉴权 | 本地 HMAC token（`app/core/security.py`） | 把 `app/api/deps.py::get_principal` 换成 SSO 的 JWT 校验，保留 `org_id` / `site_ids` / `role` 三个声明 |
+| SSO / 统一鉴权 | 本地 HS256 JWT（`app/core/security.py`，PyJWT 校验） | 把 `app/api/deps.py::get_principal` 换成 SSO 的 JWT 校验，保留 `org_id` / `site_ids` / `role` 三个声明 |
 | 口径库服务 | 进程内注册表 `app/metrics/registry.py` | 若平台已有口径库服务，`GET /api/dash/metrics` 的返回结构可直接替换为远端拉取，编码不变 |
-| Redis | 默认 `InMemoryCache` | 设 `SOPDASH_REDIS_URL` 即切到 `RedisCache`，key 由 `cache_key()` 生成（sha256 前 32 位，含 org/site/period/template/as_of） |
+| Redis | 默认 `InMemoryCache` | 设 `SOPDASH_REDIS_URL` 即切到 `RedisCache`，key 由 `cache_key(params, salt)` 生成（带盐 HMAC-SHA256 前 32 位，含 org/site/period/template/as_of/source/version；盐取 `SOPDASH_CACHE_KEY_SALT`，未设时退回 `SOPDASH_AUTH_SECRET`） |
 
 ## 7. 验收对照
 
@@ -194,8 +194,8 @@ $ alembic upgrade head      # 建 3 张读侧镜像表 + 索引 ix_sop_todo_scop
 | `docs/checks/ac1-rates.txt` | AC1 分母拆解与三个比率、含进行中口径、反例 |
 | `docs/checks/ac2-cancelled.txt` | AC2 取消剔除前后的分母与比率对照 |
 | `docs/checks/ac3-top5.txt` | AC3 7 个步骤全量计数、Top5、与「只按次数排序」的反例对照 |
-| `docs/checks/pytest.log` | 102 个用例逐条结果 |
-| `docs/checks/coverage.log` | 覆盖率 96%（882 行，33 未覆盖） |
+| `docs/checks/pytest.log` | 106 个用例逐条结果 |
+| `docs/checks/coverage.log` | 覆盖率 97%（876 行，30 未覆盖） |
 | `docs/checks/collect.log` | 每个测试文件的用例数 |
 | `docs/checks/api-live.log` | 对真实运行实例的 7 次 HTTP 调用与返回 |
 | `docs/checks/openapi.json` | 运行时 OpenAPI 3.1 全量文档 |

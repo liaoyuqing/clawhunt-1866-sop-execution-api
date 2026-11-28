@@ -138,7 +138,8 @@ async def get_sop_execution(
             "in_flight": include_in_flight,
             "source": source.name,
             "version": settings.app_version,
-        }
+        },
+        salt=settings.require_cache_key_salt(),
     )
     cached = cache.get(key)
     if cached is not None:

@@ -48,6 +48,8 @@ tests/test_api_dashboard.py::test_openapi_document_lists_the_endpoint
 tests/test_cache_and_source.py::test_memory_cache_ttl_expiry
 tests/test_cache_and_source.py::test_memory_cache_delete_and_clear
 tests/test_cache_and_source.py::test_cache_key_is_stable_and_sensitive
+tests/test_cache_and_source.py::test_cache_key_digest_is_keyed_by_the_server_salt
+tests/test_cache_and_source.py::test_cache_key_salt_falls_back_to_the_auth_secret
 tests/test_cache_and_source.py::test_redis_cache_round_trip_with_a_fake_client
 tests/test_cache_and_source.py::test_sql_source_matches_stub_source
 tests/test_cache_and_source.py::test_sql_source_respects_template_filter
@@ -75,6 +77,8 @@ tests/test_error_paths.py::test_token_with_unknown_role_is_401
 tests/test_error_paths.py::test_token_with_broken_org_is_401
 tests/test_error_paths.py::test_missing_auth_secret_fails_loudly
 tests/test_error_paths.py::test_settings_prefix_and_defaults
+tests/test_error_paths.py::test_unsigned_token_with_alg_none_is_rejected
+tests/test_error_paths.py::test_token_signed_with_another_secret_is_rejected
 tests/test_migrations.py::test_migration_creates_the_mirror_tables
 tests/test_migrations.py::test_orm_metadata_matches_the_migration
 tests/test_migrations.py::test_migration_downgrade_is_clean
@@ -101,4 +105,4 @@ tests/test_registry_and_fixtures.py::test_fixture_generation_is_deterministic
 tests/test_registry_and_fixtures.py::test_fixtures_contain_no_real_contact_details
 tests/test_registry_and_fixtures.py::test_fixture_rows_carry_the_platform_columns
 
-102 tests collected in 0.23s
+106 tests collected in 0.21s

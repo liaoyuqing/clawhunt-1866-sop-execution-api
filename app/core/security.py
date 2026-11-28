@@ -1,28 +1,30 @@
 """Bearer token handling and the role/permission dependency.
 
-Tokens are minted by the platform SSO and only verified here. The signing secret
-comes from ``SOPDASH_AUTH_SECRET`` (environment); nothing is baked into code.
-A token is ``base64url(json payload) . base64url(HMAC-SHA256)`` over the payload
-with an expiry and the actor scope (org, allowed sites, role).
+Tokens are minted by the platform SSO and only verified here. Verification uses
+PyJWT (HS256) rather than a hand written HMAC: the library rejects `alg: none`,
+validates the signature in constant time, and enforces `exp`/`iat` itself, so the
+usual JWT pitfalls are not re-implemented (and mis-implemented) in this service.
 
-Permissions are declared per route and resolved from the role; the effective
-site scope is the intersection of the token scope and the requested ``site_id``,
-so a token can never widen itself through a query parameter.
+The signing secret comes from ``SOPDASH_AUTH_SECRET`` (environment); nothing is
+baked into code. A token carries the actor scope: org, allowed sites and role.
+
+Permissions are declared per route and resolved from the role; the effective site
+scope is the intersection of the token scope and the requested ``site_id``, so a
+token can never widen itself through a query parameter.
 """
 from __future__ import annotations
 
-import base64
-import hashlib
-import hmac
-import json
 import time
 import uuid
 from dataclasses import dataclass, field
 
+import jwt
 from fastapi import Depends, Header
 
 from app.core.config import Settings, get_settings
 from app.core.errors import Forbidden, Unauthorized
+
+ALGORITHM = "HS256"
 
 ROLE_PERMISSIONS: dict[str, frozenset[str]] = {
     "viewer": frozenset({"dash:read"}),
@@ -48,37 +50,26 @@ class Principal:
         return site_id in self.site_ids
 
 
-def _b64encode(raw: bytes) -> str:
-    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii")
-
-
-def _b64decode(text: str) -> bytes:
-    padding = "=" * (-len(text) % 4)
-    return base64.urlsafe_b64decode(text + padding)
-
-
 def sign_token(payload: dict, secret: str) -> str:
-    """Mint a token (used by the test suite and local tooling, never by routes)."""
-    body = _b64encode(json.dumps(payload, separators=(",", ":"), sort_keys=True).encode("utf-8"))
-    signature = hmac.new(secret.encode("utf-8"), body.encode("ascii"), hashlib.sha256).digest()
-    return f"{body}.{_b64encode(signature)}"
+    """Mint a token (test suite and local tooling only, never called by routes)."""
+    claims = dict(payload)
+    claims.setdefault("iat", int(time.time()))
+    return jwt.encode(claims, secret, algorithm=ALGORITHM)
 
 
 def decode_token(token: str, secret: str, max_age_seconds: int) -> dict:
     """Verify signature and expiry; raise ``Unauthorized`` when either fails."""
     try:
-        body, signature = token.split(".", 1)
-    except ValueError:
+        payload = jwt.decode(
+            token,
+            secret,
+            algorithms=[ALGORITHM],
+            options={"require": ["iat"], "verify_exp": False},
+        )
+    except jwt.ExpiredSignatureError:
+        raise Unauthorized("token expired") from None
+    except jwt.InvalidTokenError:
         raise Unauthorized("malformed token") from None
-    expected = _b64encode(
-        hmac.new(secret.encode("utf-8"), body.encode("ascii"), hashlib.sha256).digest()
-    )
-    if not hmac.compare_digest(expected, signature):
-        raise Unauthorized("bad signature")
-    try:
-        payload = json.loads(_b64decode(body))
-    except (ValueError, json.JSONDecodeError):
-        raise Unauthorized("malformed payload") from None
     issued_at = int(payload.get("iat", 0))
     if max_age_seconds and time.time() - issued_at > max_age_seconds:
         raise Unauthorized("token expired")

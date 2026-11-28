@@ -157,3 +157,60 @@ def test_settings_prefix_and_defaults():
     assert settings.timeout_top_n == 5
     assert settings.api_prefix == "/api"
     assert settings.redis_url == ""
+
+
+def test_unsigned_token_with_alg_none_is_rejected(settings: Settings):
+    """alg=none 的伪造 token 必须被拒（PyJWT 保证，这里钉住行为）."""
+    import base64
+    import json
+    import time
+
+    from helpers import ORG_ID
+
+    client = build_client(settings)
+    header = base64.urlsafe_b64encode(json.dumps({"alg": "none", "typ": "JWT"}).encode()).rstrip(b"=")
+    claims = base64.urlsafe_b64encode(
+        json.dumps(
+            {
+                "sub": "attacker",
+                "org_id": str(ORG_ID),
+                "site_ids": [str(SITE_A)],
+                "role": "admin",
+                "iat": int(time.time()),
+            }
+        ).encode()
+    ).rstrip(b"=")
+    forged = (header + b"." + claims + b".").decode()
+    response = client.get(
+        "/api/dash/sop-execution",
+        params={"site_id": str(SITE_A)},
+        headers={"Authorization": f"Bearer {forged}"},
+    )
+    assert response.status_code == 401
+
+
+def test_token_signed_with_another_secret_is_rejected(settings: Settings):
+    """同一份 claims 换密钥签名必须被拒，签名不是装饰."""
+    import time
+
+    from app.core.security import sign_token
+    from helpers import ORG_ID
+
+    client = build_client(settings)
+    token = sign_token(
+        {
+            "sub": "x",
+            "org_id": str(ORG_ID),
+            "site_ids": [str(SITE_A)],
+            "role": "admin",
+            "iat": int(time.time()),
+        },
+        "some-other-secret",
+    )
+    response = client.get(
+        "/api/dash/sop-execution",
+        params={"site_id": str(SITE_A)},
+        headers={"Authorization": f"Bearer {token}"},
+    )
+    assert response.status_code == 401
+    assert response.json()["message"] == "malformed token"
